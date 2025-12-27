@@ -1386,6 +1386,8 @@ void PropertyLoadBootDefaults() {
       }
     }
 
+    LoadVbMetaOverrides();
+
     // Restore the normal property override security after init extension is executed
     weaken_prop_override_security = false;
 
