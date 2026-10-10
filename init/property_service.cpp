@@ -1239,7 +1239,6 @@ static void SetSafetyNetProps() {
         {"vendor.boot.verifiedbootstate", "green"},
         {"oplusboot.verifiedbootstate", "green"},
         {"ro.oem_unlock_supported", "0"},
-        {"ro.crypto.state", "encrypted"},
         {"ro.boot.flash.locked", "1"},
         {"ro.is_ever_orange", "0"},
         {"ro.secureboot.devicelock", "1"},
