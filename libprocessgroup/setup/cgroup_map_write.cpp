@@ -201,6 +201,17 @@ static bool MountV1CgroupController(const CgroupDescriptor& descriptor) {
 
     if (mount("none", controller->path(), "cgroup", MS_NODEV | MS_NOEXEC | MS_NOSUID,
               options.c_str())) {
+        // cpuset_v2_mode is not present in the wisdom 4.4 cgroup parser. Keep
+        // the Android-required noprefix behavior, but retry without the newer
+        // option when an old kernel rejects the first mount request.
+        if (!strcmp(controller->name(), "cpuset") && (errno == ENOENT || errno == EINVAL)) {
+            LOG(INFO) << "Mounting cpuset with cpuset_v2_mode failed. Retrying without it.";
+            options = "cpuset,noprefix";
+            if (mount("none", controller->path(), "cgroup", MS_NODEV | MS_NOEXEC | MS_NOSUID,
+                      options.c_str()) == 0) {
+                return true;
+            }
+        }
         if (IsOptionalController(controller)) {
             PLOG(INFO) << "Failed to mount optional controller " << controller->name();
             return true;
