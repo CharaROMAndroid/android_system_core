@@ -595,6 +595,10 @@ static Result<void> queue_fs_event(int code) {
                code == FS_MGR_MNTALL_DEV_IS_METADATA_ENCRYPTED ||
                code == FS_MGR_MNTALL_DEV_NEEDS_METADATA_ENCRYPTION) {
         SetProperty("ro.crypto.state", "encrypted");
+        SetProperty("ro.crypto.type", "file");
+        if (!FscryptInstallKeyring()) {
+            return Error() << "FscryptInstallKeyring() failed";
+        }
 
         // Although encrypted, vold has already set the device up, so we do not need to
         // do anything different from the nonencrypted case.
@@ -639,6 +643,21 @@ static Result<void> do_mount_all(const BuiltinArguments& args) {
         if (!ReadFstabFromFile(mount_all->fstab_path, &fstab)) {
             return Error() << "Could not read fstab";
         }
+    }
+
+    // Legacy 4.4 kernels expose fscrypt keys through the process session
+    // keyring instead of FS_IOC_ADD_ENCRYPTION_KEY.  vold is started during
+    // early-fs, before the late mount_all result is processed, so install the
+    // shared keyring before mounting any fstab that declares file encryption.
+    bool has_file_encryption = false;
+    for (const auto& entry : fstab) {
+        if (entry.fs_mgr_flags.file_encryption) {
+            has_file_encryption = true;
+            break;
+        }
+    }
+    if (has_file_encryption && !FscryptInstallKeyring()) {
+        return Error() << "FscryptInstallKeyring() failed before mount_all";
     }
 
     auto mount_fstab_result = fs_mgr_mount_all(&fstab, mount_all->mode);
