@@ -1173,16 +1173,16 @@ static std::string GetVbmetaSize() {
     if (suffix.empty()) {
         LOG(INFO) << "GetVbmetaSize: ro.boot.slot_suffix is empty";
     }
-    
+
     std::string path = "/dev/block/by-name/vbmeta" + suffix;
     LOG(INFO) << "GetVbmetaSize: Attempting to open " << path;
-    
+
     int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
         LOG(ERROR) << "GetVbmetaSize: Failed to open " << path << ": " << strerror(errno);
         return "";
     }
-    
+
     uint64_t size = 0;
     if (ioctl(fd, BLKGETSIZE64, &size) < 0) {
         LOG(ERROR) << "GetVbmetaSize: ioctl(BLKGETSIZE64) failed for " << path << ": " << strerror(errno);
@@ -1194,9 +1194,9 @@ static std::string GetVbmetaSize() {
         }
         size = static_cast<uint64_t>(seek_size);
     }
-    
+
     close(fd);
-    
+
     LOG(INFO) << "GetVbmetaSize: Size of " << path << ": " << size;
     return std::to_string(size);
 }
@@ -1258,7 +1258,7 @@ static void SetSafetyNetProps() {
 static std::string GenerateFallbackDigest() {
     std::string seed = android::base::GetProperty("ro.build.id", "unknown") + "-" +
                        android::base::GetProperty("ro.build.version.incremental", "unknown") + "-vbmeta";
-    
+
     std::string result;
     std::hash<std::string> hasher;
     for (int i = 0; i < 8; i++) {
@@ -1274,7 +1274,7 @@ void LoadVbMetaOverrides() {
     uint32_t res;
     std::string error;
     std::string vbmeta_size = GetVbmetaSize();
-    
+
     if (vbmeta_size.empty()) {
         vbmeta_size = "4096";
     }
@@ -1285,7 +1285,7 @@ void LoadVbMetaOverrides() {
         if (res == PROP_SUCCESS) {
             LOG(INFO) << "GetVbmetaSize: Property 'ro.boot.vbmeta.size' set successfully to '" << vbmeta_size << "'";
         } else {
-            LOG(ERROR) << "GetVbmetaSize: Failed to set property 'ro.boot.vbmeta.size' to '" << vbmeta_size 
+            LOG(ERROR) << "GetVbmetaSize: Failed to set property 'ro.boot.vbmeta.size' to '" << vbmeta_size
                        << "': err=" << res << " (" << error << ")";
         }
     }
