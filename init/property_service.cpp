@@ -1202,6 +1202,11 @@ static std::string GetVbmetaSize() {
 }
 
 static void SetSafetyNetProps() {
+    // Microdroid must retain the properties supplied by its debug policy.
+    if (IsMicrodroid()) {
+        return;
+    }
+
     std::string error;
     uint32_t res;
 
@@ -1271,6 +1276,11 @@ static std::string GenerateFallbackDigest() {
 }
 
 void LoadVbMetaOverrides() {
+    // A guest has its own verified boot metadata, not the host's vbmeta partition.
+    if (IsMicrodroid()) {
+        return;
+    }
+
     uint32_t res;
     std::string error;
     std::string vbmeta_size = GetVbmetaSize();
