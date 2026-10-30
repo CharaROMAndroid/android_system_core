@@ -17,6 +17,10 @@ on early-init
     mkdir /dev/bootchart 0755 root root
     bootchart start
 
+    # Restrict native ptrace by default while retaining declared crash-handler exceptions.
+    # A persisted native-debugging compatibility choice is applied after properties load.
+    write /proc/sys/kernel/yama/ptrace_scope 1
+
     # Disable sysrq from keyboard
     write /proc/sys/kernel/sysrq 0
 
@@ -1341,11 +1345,13 @@ on property:perf.drop_caches=3
 on property:net.tcp_def_init_rwnd=*
     write /proc/sys/net/ipv4/tcp_default_init_rwnd ${net.tcp_def_init_rwnd}
 
+# Native debugging compatibility: preserve existing true/false choices across upgrades.
+# With no saved choice, keep the early-init restricted default; never use scopes 2 or 3.
 on property:persist.native_debug=true
     write /proc/sys/kernel/yama/ptrace_scope 0
 
 on property:persist.native_debug=false
-    write /proc/sys/kernel/yama/ptrace_scope 2
+    write /proc/sys/kernel/yama/ptrace_scope 1
 
 import /system/etc/init/init-perfetto.rc
 
