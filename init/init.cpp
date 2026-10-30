@@ -1141,11 +1141,9 @@ int SecondStageMain(int argc, char** argv) {
     SelabelInitialize();
     SelinuxRestoreContext();
 
-    // SM-P205 boots a legacy 4.4 kernel whose ext4 fscrypt implementation
-    // consumes keys from the inherited process session keyring. Create the
-    // shared ring before starting property service threads or forking subcontexts
-    // (vendor_init), ensuring that all threads and descendant processes inherit
-    // PID 1's keyring anchor.
+    // Best-effort legacy bootstrap, strictly before threads or children.
+    // Modern fscrypt uses filesystem ioctls and must not depend on keyctl.
+    // Legacy vold will fail its required ring lookup if this bootstrap fails.
     if (!FscryptInstallKeyring()) {
         LOG(ERROR) << "Failed to initialize legacy fscrypt keyring early in second stage";
     }
