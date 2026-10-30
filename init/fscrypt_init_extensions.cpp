@@ -43,38 +43,44 @@
 using namespace android::fscrypt;
 
 bool FscryptInstallKeyring() {
+    // Called once by PID 1 before threads and children. Cache failures too:
+    // a later mount_all must never replace the inherited session anchor.
+    static bool attempted = false;
+    static bool installed = false;
+    if (attempted) return installed;
+    attempted = true;
+
+    if (syscall(__NR_keyctl, KEYCTL_JOIN_SESSION_KEYRING, nullptr) == -1) {
+        PLOG(ERROR) << "Failed to establish early fscrypt session keyring";
+        return false;
+    }
     key_serial_t device_keyring =
             keyctl_search(KEY_SPEC_SESSION_KEYRING, "keyring", "fscrypt", 0);
     if (device_keyring == -1) {
-        if (syscall(__NR_keyctl, KEYCTL_JOIN_SESSION_KEYRING, nullptr) == -1) {
-            PLOG(ERROR) << "Failed to join session keyring";
+        if (errno != ENOKEY) {
+            PLOG(ERROR) << "Failed to search early fscrypt session keyring";
             return false;
         }
-
         device_keyring = add_key("keyring", "fscrypt", 0, 0, KEY_SPEC_SESSION_KEYRING);
         if (device_keyring == -1) {
             PLOG(ERROR) << "Failed to create fscrypt keyring";
             return false;
         }
-    } else {
-        LOG(INFO) << "fscrypt keyring is already created";
     }
 
-    // All descendants need to search for fscrypt keys, but only the root-owned
-    // init/vold path needs to add or remove them.  A child possessing this
-    // session keyring must not gain write, link, or setattr rights.  Init
-    // retains owner setattr so later mount_all calls can reapply this mask.
     constexpr uint32_t kFscryptKeyringPerms =
             KEYUTILS_POS_SEARCH | KEYUTILS_USR_VIEW | KEYUTILS_USR_WRITE |
             KEYUTILS_USR_SEARCH | KEYUTILS_USR_SETATTR;
     if (syscall(__NR_keyctl, KEYCTL_SETPERM, device_keyring, kFscryptKeyringPerms) == -1) {
-        // The kernel default gives every inheriting possessor write access.
-        // Never continue booting with that broader permission mask.
-        PLOG(FATAL) << "Failed to restrict permissions on fscrypt keyring";
+        PLOG(ERROR) << "Failed to restrict fscrypt keyring permissions";
+        // Empty and not yet exposed to any children. Remove the broad ring
+        // before continuing the modern boot path.
+        if (keyctl_unlink(device_keyring, KEY_SPEC_SESSION_KEYRING) != 0) {
+            PLOG(FATAL) << "Failed to remove unrestricted early fscrypt keyring";
+        }
+        return false;
     }
-
-    LOG(INFO) << "fscrypt keyring created with id " << device_keyring << " in process "
-              << getpid();
+    installed = true;
     return true;
 }
 
